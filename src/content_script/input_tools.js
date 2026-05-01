@@ -164,6 +164,40 @@ if (!window._hasExecutedSlExtension) {
           updatePosition();
         },
 
+        setInputValue(input, value) {
+          // Accessing the original setter in the input element's prototype \
+          // to update the value, thus bypassing React's getters/setters.
+          const prototype = Object.getPrototypeOf(input);
+          const descriptor = Object.getOwnPropertyDescriptor(
+            prototype,
+            "value"
+          );
+          const valueSetter = descriptor ? descriptor.set : null;
+
+          // Focus the input to ensure frameworks that rely on real focus state
+          // (e.g. React-Hook-Form's touched) pick up on the change.
+          input.focus();
+
+          if (valueSetter) {
+            valueSetter.call(input, value);
+          } else {
+            // Fallback for environments where the setter is not found
+            input.value = value;
+          }
+
+          // Dispatch bubbling 'input' event to trigger React's event system.
+          const inputEvent = new Event("input", { bubbles: true });
+          input.dispatchEvent(inputEvent);
+          // 'input' and 'change' events are interchangable to React's event system when \
+          // it comes to updating the value. Since we're already dispatching an event, we \
+          // might as well trigger 'change' for any other case when events are handled by \
+          // a standard DOM (i.e Vanilla JS/other frameworks) and have different functionality.
+          const changeEvent = new Event("change", { bubbles: true });
+          input.dispatchEvent(changeEvent);
+          // Blur the input to trigger validation that keys on blur state (e.g. touched).
+          input.blur();
+        },
+
         async handleOnClickSLButton(inputElem, slButton) {
           if (InputTools.isLoading) {
             return;
@@ -182,7 +216,7 @@ if (!window._hasExecutedSlExtension) {
           InputTools.isLoading = false;
           slButton.classList.remove("loading");
 
-          inputElem.value = res.alias;
+          InputTools.setInputValue(inputElem, res.alias);
         },
 
         sumPixel(dimensions) {
