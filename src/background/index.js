@@ -142,27 +142,33 @@ browser.runtime.onMessage.addListener(async function (request, sender) {
 
 /**
  * Register context menu
+ * browser.contextMenus is not available on Firefox for Android
  */
-browser.contextMenus.create({
-  id: "sl-random",
-  title: "Create random email alias (copied)",
-  contexts: ["all"],
-});
+if (browser.contextMenus) {
+  browser.contextMenus.create({
+    id: "sl-random",
+    title: "Create random email alias (copied)",
+    contexts: ["all"],
+  });
 
-browser.contextMenus.onClicked.addListener(handleOnClickContextMenu);
+  browser.contextMenus.onClicked.addListener(handleOnClickContextMenu);
+}
 
 /**
  * Shortcuts and hotkeys listener
+ * browser.commands is not available on Firefox for Android
  */
-browser.commands.onCommand.addListener(async (command) => {
-  if (command === "generate-random-alias") {
-    const currentTab = (
-      await browser.tabs.query({ active: true, currentWindow: true })
-    )[0];
-    const res = await handleNewRandomAlias(currentTab.url);
-    generateAliasHandlerJS(currentTab, res);
-  }
-});
+if (browser.commands) {
+  browser.commands.onCommand.addListener(async (command) => {
+    if (command === "generate-random-alias") {
+      const currentTab = (
+        await browser.tabs.query({ active: true, currentWindow: true })
+      )[0];
+      const res = await handleNewRandomAlias(currentTab.url);
+      generateAliasHandlerJS(currentTab, res);
+    }
+  });
+}
 
 APIService.initService();
 Onboarding.initService();
