@@ -26,8 +26,8 @@ class Utils {
     }
   }
 
-  static async getDefaultNote() {
-    const hostName = await Utils.getHostName();
+  static async getDefaultNote(currentUrl) {
+    const hostName = await Utils.getHostName(currentUrl);
     let note = "";
 
     // ignore hostName that doesn't look like an url
