@@ -118,7 +118,7 @@ const handleExtensionInstalledQuery = () => {
 browser.runtime.onMessage.addListener(async function (request, sender) {
   // Check messages allowed from everywhere
   if (request.tag === "NEW_RANDOM_ALIAS") {
-    return await handleNewRandomAlias(request.currentUrl);
+    return await handleNewRandomAlias(sender.url);
   } else if (request.tag === "GET_APP_SETTINGS") {
     return await handleGetAppSettings();
   }

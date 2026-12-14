@@ -100,7 +100,10 @@ if (!window._hasExecutedSlExtension) {
 
           // create the SL button
           const slButton = InputTools.newDiv("simplelogin-extension--button");
-          slButton.addEventListener("click", function () {
+          slButton.addEventListener("click", function (event) {
+            if (!event.isTrusted) {
+              return;
+            }
             InputTools.handleOnClickSLButton(inputElem, slButton);
           });
           slButton.style.height = inputSumHeight;
@@ -171,9 +174,7 @@ if (!window._hasExecutedSlExtension) {
           InputTools.isLoading = true;
           slButton.classList.add("loading");
 
-          let res = await sendMessageToBackground("NEW_RANDOM_ALIAS", {
-            currentUrl: window.location.href,
-          });
+          let res = await sendMessageToBackground("NEW_RANDOM_ALIAS");
           if (res.error) {
             alert("SimpleLogin Error: " + res.error);
             res = { alias: "" };
