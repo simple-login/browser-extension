@@ -119,13 +119,14 @@
         <div class="mx-auto" style="max-width: 60%">
           <input
             v-model="searchString"
+            @input="debouncedLoadAlias"
             v-on:keyup.enter="loadAlias"
             class="form-control form-control-sm"
             placeholder="Search"
           />
 
           <div class="small-text mt-1">
-            Type enter to search.
+            Filters as you type.
             <button
               v-if="searchString"
               @click="resetSearch"
@@ -253,6 +254,8 @@ export default {
       // variables for list alias
       isFetchingAlias: true,
       searchString: "",
+      searchDebounceTimer: null,
+      latestLoadId: 0,
       aliasArray: [], // array of existing alias
 
       canCreateReverseAlias: false,
@@ -285,6 +288,11 @@ export default {
       }
     } catch (e) {
       console.error("Can't display alias list ", e);
+    }
+  },
+  beforeDestroy() {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
     }
   },
   methods: {
@@ -337,14 +345,32 @@ export default {
       this.canCreateReverseAlias = userInfo.data.can_create_reverse_alias;
     },
 
+    debouncedLoadAlias() {
+      if (this.searchDebounceTimer) {
+        clearTimeout(this.searchDebounceTimer);
+      }
+      this.searchDebounceTimer = setTimeout(() => {
+        this.loadAlias();
+      }, 300);
+    },
+
     async loadAlias() {
+      if (this.searchDebounceTimer) {
+        clearTimeout(this.searchDebounceTimer);
+        this.searchDebounceTimer = null;
+      }
+
+      const loadId = ++this.latestLoadId;
       const contentElem = this.contentElem;
+      const query = this.searchString;
       this.aliasArray = [];
       let currentPage = 0;
 
-      this.aliasArray = await this.fetchAlias(currentPage, this.searchString);
+      const firstPage = await this.fetchAlias(currentPage, query);
+      if (loadId !== this.latestLoadId) return;
 
-      let allAliasesAreLoaded = false;
+      this.aliasArray = firstPage;
+      let allAliasesAreLoaded = firstPage.length === 0;
 
       let that = this;
       if (this.onScrollCallback) {
@@ -352,7 +378,13 @@ export default {
       }
 
       this.onScrollCallback = async function () {
-        if (that.isFetchingAlias || allAliasesAreLoaded) return;
+        if (
+          that.isFetchingAlias ||
+          allAliasesAreLoaded ||
+          loadId !== that.latestLoadId
+        ) {
+          return;
+        }
 
         let bottomOfWindow =
           contentElem.scrollTop + contentElem.clientHeight >
@@ -361,10 +393,8 @@ export default {
         if (bottomOfWindow) {
           currentPage += 1;
 
-          let newAliases = await that.fetchAlias(
-            currentPage,
-            that.searchString
-          );
+          let newAliases = await that.fetchAlias(currentPage, query);
+          if (loadId !== that.latestLoadId) return;
 
           allAliasesAreLoaded = newAliases.length === 0;
           that.aliasArray = mergeAliases(that.aliasArray, newAliases);
@@ -396,6 +426,10 @@ export default {
     },
 
     async resetSearch() {
+      if (this.searchDebounceTimer) {
+        clearTimeout(this.searchDebounceTimer);
+        this.searchDebounceTimer = null;
+      }
       this.searchString = "";
       await this.loadAlias();
     },
@@ -622,3 +656,4 @@ function mergeAliases(currentAliases, newAliases) {
   return ret;
 }
 </script>
+```[cite: 2]
