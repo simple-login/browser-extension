@@ -2,51 +2,89 @@ import { handleNewRandomAlias } from "./create-alias";
 import browser from "webextension-polyfill";
 
 function displayAndCopy(alias, error) {
-  function copyTextToClipboard(text) {
-    if (!text) return;
-    var textArea = document.createElement("textarea");
-    textArea.value = text;
+  function showSLDialog(message) {
+    const dialog = document.createElement("div");
 
-    textArea.style.top = "0";
-    textArea.style.left = "0";
-    textArea.style.position = "fixed";
+    Object.assign(dialog.style, {
+      position: "fixed",
+      bottom: "0",
+      right: "0",
+      margin: "0.7em",
+      padding: "0.7em",
+      fontFamily: "Verdana, Arial, Helvetica, sans-serif",
+      fontSize: "1em",
+      pointerEvents: "none",
+      zIndex: "999999",
+      background: "white",
+      border: "2px solid #777",
+      borderRadius: "5px",
+    });
 
-    document.body.appendChild(textArea);
-    textArea.focus();
-    textArea.select();
+    dialog.innerText = message;
+    document.body.appendChild(dialog);
+
+    setTimeout(() => dialog.remove(), 3000);
+  }
+
+  function fallbackCopy(text) {
+    const textarea = document.createElement("textarea");
+
+    textarea.value = text;
+
+    Object.assign(textarea.style, {
+      position: "fixed",
+      top: "0",
+      left: "0",
+      opacity: "0",
+      pointerEvents: "none",
+    });
+
+    document.body.appendChild(textarea);
+
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+
+    let copied = false;
 
     try {
-      document.execCommand("copy");
-    } catch (err) {}
+      copied = document.execCommand("copy");
+    } catch (error) {
+      console.error("SimpleLogin: fallback copy failed", error);
+    } finally {
+      textarea.remove();
+    }
 
-    document.body.removeChild(textArea);
+    return copied;
   }
 
-  function showSLDialog(message) {
-    let slDialog = document.createElement("div");
-    slDialog.style.position = "fixed";
-    slDialog.style.bottom = "0";
-    slDialog.style.right = "0";
-    slDialog.style.margin = "0.7em";
-    slDialog.style.padding = "0.7em";
-    slDialog.style.fontFamily = "Verdana, Arial, Helvetica, sans-serif";
-    slDialog.style.fontSize = "1em";
-    slDialog.style.pointerEvents = "none";
-    slDialog.style.zIndex = "999999";
-    slDialog.style.background = "white";
-    slDialog.style.border = "2px solid #777";
-    slDialog.style.borderRadius = "5px";
-    slDialog.innerText = JSON.stringify(message);
+  async function copyText(text) {
+    if (!text) {
+      showSLDialog(`ERROR: ${error || "Empty alias"}`);
+      return;
+    }
 
-    document.body.appendChild(slDialog);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        showSLDialog(`${text} copied to clipboard`);
+        return;
+      }
+    } catch (error) {
+      console.warn("SimpleLogin: Clipboard API failed", error);
+    }
 
-    setTimeout(function () {
-      document.body.removeChild(slDialog);
-    }, 3000);
+    const copied = fallbackCopy(text);
+
+    if (copied) {
+      showSLDialog(`${text} copied to clipboard`);
+    } else {
+      showSLDialog("ERROR: Unable to copy alias");
+      console.error("SimpleLogin: all clipboard methods failed");
+    }
   }
 
-  showSLDialog(alias ? alias + " copied to clipboard" : "ERROR: " + error);
-  copyTextToClipboard(alias);
+  void copyText(alias);
 }
 
 function generateAliasHandlerJS(tab, res) {
